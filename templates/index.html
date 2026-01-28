@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Fake News Detector</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="container">
+    <h2>Fake News Detector</h2>
+
+    <p>You can either upload an image or use your camera:</p>
+
+    <!-- ===== FILE UPLOAD ===== -->
+    <form id="uploadForm" action="/predict" method="post" enctype="multipart/form-data">
+      <label class="custom-file-label" for="fileInput">📁 Choose File</label>
+      <input type="file" id="fileInput" name="image" accept="image/*" required>
+      <br><br>
+      <img id="uploadPreview" src="" alt="Image Preview" style="max-width:100%; border-radius:10px; display:none; margin-bottom:10px;">
+      <button type="submit">Check News (Upload)</button>
+    </form>
+
+    <hr>
+
+    <!-- ===== CAMERA ===== -->
+    <button id="openCameraBtn">📷 Open Camera</button>
+    <div id="cameraContainer" style="display:none;">
+      <video id="video" autoplay></video>
+      <canvas id="canvas" style="display:none;"></canvas>
+      <br>
+      <img id="cameraPreview" src="" alt="Camera Preview" style="max-width:100%; border-radius:10px; display:none; margin-bottom:10px;">
+      <button id="snap">Capture Photo</button>
+      <button id="cameraUpload" style="display:none;">Check News</button>
+
+      <!-- Hidden form for camera -->
+      <form id="cameraForm" action="/predict" method="post" enctype="multipart/form-data" style="display:none;">
+        <input type="file" name="image" id="cameraInput" required>
+      </form>
+    </div>
+
+    <!-- ===== RESULT ===== -->
+    <!-- ===== RESULT ===== -->
+{% if result %}
+  <div class="result-box">
+    <h2>{{ result }}</h2>
+    <p><strong>Confidence:</strong></p>
+    <p>Fake: {{ confidence.fake }}%</p>
+    <p>Real: {{ confidence.real }}%</p>
+
+    {% if image_url %}
+      <h3>Image Analyzed:</h3>
+      <img src="{{ image_url }}" alt="Analyzed Image" style="max-width:100%; border-radius:12px; margin-top:10px; box-shadow:0 4px 15px rgba(0,0,0,0.1);">
+    {% endif %}
+  </div>
+{% endif %}
+
+
+  </div>
+
+<script>
+  // ===== FILE UPLOAD PREVIEW =====
+  const fileInput = document.getElementById('fileInput');
+  const uploadPreview = document.getElementById('uploadPreview');
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        uploadPreview.src = e.target.result;
+        uploadPreview.style.display = 'block';
+      }
+      reader.readAsDataURL(file);
+    }
+  });
+
+  // ===== CAMERA SETUP =====
+  const openCameraBtn = document.getElementById('openCameraBtn');
+  const cameraContainer = document.getElementById('cameraContainer');
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  const snapBtn = document.getElementById('snap');
+  const cameraUploadBtn = document.getElementById('cameraUpload');
+  const cameraInput = document.getElementById('cameraInput');
+  const cameraPreview = document.getElementById('cameraPreview');
+  const cameraForm = document.getElementById('cameraForm');
+
+  let stream = null;
+
+  // Open camera on demand
+  openCameraBtn.addEventListener('click', async () => {
+    cameraContainer.style.display = 'block';
+    openCameraBtn.style.display = 'none';
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      video.srcObject = stream;
+    } catch (err) {
+      alert("Cannot access camera: " + err);
+    }
+  });
+
+  // Capture photo
+  snapBtn.addEventListener('click', e => {
+    e.preventDefault();
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    // Show preview
+    canvas.toBlob(blob => {
+      const file = new File([blob], "capture.png", { type: "image/png" });
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      cameraInput.files = dt.files;
+
+      const reader = new FileReader();
+      reader.onload = e => {
+        cameraPreview.src = e.target.result;
+        cameraPreview.style.display = 'block';
+      }
+      reader.readAsDataURL(file);
+
+      cameraUploadBtn.style.display = 'inline-block';
+      snapBtn.style.display = 'none';
+    }, 'image/png');
+  });
+
+  // Submit camera form
+  cameraUploadBtn.addEventListener('click', e => {
+    e.preventDefault();
+    cameraForm.submit();
+  });
+</script>
+</body>
+</html>
